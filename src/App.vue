@@ -64,7 +64,14 @@ function onMenu(key: string) {
 </script>
 
 <template>
-  <NConfigProvider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="{ common: { primaryColor: '#2563eb' } }">
+  <NConfigProvider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="{
+    common: {
+      primaryColor: '#B03A2E',
+      primaryColorHover: '#C24B3D',
+      primaryColorPressed: '#9A3126',
+      primaryColorSuppl: '#B03A2E',
+    }
+  }">
     <NMessageProvider>
       <NLayout position="absolute" has-sider>
         <!-- 侧边栏 -->
@@ -90,7 +97,7 @@ function onMenu(key: string) {
             :collapsed-icon-size="20"
             @update:value="onMenu"
           />
-          <div style="position: absolute; bottom: 16px; padding: 0 20px; font-size: 12px; color: #cbd5e1">
+          <div style="position: absolute; bottom: 16px; padding: 0 20px; font-size: 12px; color: #94a3b8">
             {{ cfg ? `视频知识库 v${cfg.version}` : '视频知识库' }}
           </div>
         </NLayoutSider>
@@ -99,9 +106,9 @@ function onMenu(key: string) {
         <NLayout>
           <NLayoutHeader
             bordered
-            style="height: 52px; display: flex; align-items: center; padding: 0 24px; background: #fff"
+            style="height: 52px; display: flex; align-items: center; padding: 0 24px; background: var(--paper, #faf9f6)"
           >
-            <span style="font-size: 16px; font-weight: 600; color: #334155">{{ pageTitle }}</span>
+            <span style="font-size: 16px; font-weight: 600; color: var(--ink, #1c1917)">{{ pageTitle }}</span>
           </NLayoutHeader>
           <NLayoutContent content-style="padding: 24px; min-height: calc(100vh - 52px)">
             <RouterView />
@@ -121,7 +128,7 @@ body,
 }
 body {
   font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  background: #f1f5f9;
+  background: var(--paper, #faf9f6);
 }
 ::-webkit-scrollbar {
   width: 8px;

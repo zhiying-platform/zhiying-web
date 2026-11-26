@@ -58,7 +58,7 @@ async function ask() {
       <NSpace v-else vertical :size="14">
         <NCard v-for="(h, i) in history" :key="i" size="small">
           <template #header>
-            <span style="font-weight: 600; color: #2563eb">Q</span>
+            <span style="font-weight: 600; color: #b03a2e">Q</span>
             <span style="margin-left: 8px">{{ h.q }}</span>
           </template>
 

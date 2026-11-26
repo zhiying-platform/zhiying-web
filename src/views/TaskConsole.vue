@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import {
-  NButton, NCard, NInput, NSpace, NTag, NProgress, NEmpty, useMessage, NSelect,
+  NButton, NCard, NInput, NSpace, NTag, NProgress, useMessage, NSelect,
   NTabs, NTabPane, NUpload, NUploadDragger, NInputGroup, NGrid, NGi, NText,
   NTooltip, NPopconfirm, NPagination,
 } from 'naive-ui'
@@ -41,9 +41,25 @@ const precisionOptions = [
 const STAGE_PERCENT: Record<string, number> = {
   queued: 5, downloading: 25, transcribing: 50, visual: 75, summarizing: 90, done: 100, failed: 100,
 }
-const STAGE_TYPE: Record<string, 'default' | 'info' | 'success' | 'error' | 'warning'> = {
-  queued: 'default', downloading: 'info', transcribing: 'info', visual: 'info',
-  summarizing: 'warning', done: 'success', failed: 'error', '-': 'default',
+
+/** 空态管道时间线（ui-audit 2026-11-26）：时间有形状，教程即界面 */
+const PIPELINE = [
+  { label: '下载视频' },
+  { label: '语音转写' },
+  { label: '画面识别' },
+  { label: '摘要蒸馏' },
+  { label: '入库可问' },
+]
+// 语义色纪律（ui-audit 2026-11-26）：朱砂 = 当前进行；完成归中性；失败才用错误红。
+// naive NTag/NProgress 默认蓝/绿不符合这套语义，改自定义色。
+const CINNABAR = '#b03a2e'
+const RUN_TAG = { color: '#f7e8e6', textColor: '#b03a2e', borderColor: '#ecd5d1' }
+function stageTagType(t: Task): 'default' | 'error' {
+  return t.stage === 'failed' ? 'error' : 'default'
+}
+function stageTagColor(t: Task) {
+  const s = t.stage || '-'
+  return s === 'done' || s === 'failed' ? undefined : RUN_TAG
 }
 
 /** 状态筛选（点击统计卡片切换；再次点击已选中的卡片则回到全部） */
@@ -59,11 +75,12 @@ interface StatCard {
 }
 
 // 统计值来自后端（DR-37），不受当前筛选影响
+// 统计卡：语义色纪律——数字即画面，选中态用朱砂底色表达，不用彩框（ui-audit 2026-11-26）
 const statCards = computed<StatCard[]>(() => [
-  { key: 'all', label: '全部任务', value: stats.value.total, color: '#334155', bg: '#f8fafc', border: '#e2e8f0' },
-  { key: 'running', label: '处理中', value: stats.value.running, color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
-  { key: 'done', label: '已完成', value: stats.value.done, color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
-  { key: 'failed', label: '失败', value: stats.value.failed, color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+  { key: 'all', label: '全部任务', value: stats.value.total, color: '#1c1917', bg: '#f5f3ee', border: '#e7e5e0' },
+  { key: 'running', label: '处理中', value: stats.value.running, color: '#b03a2e', bg: '#f7e8e6', border: '#ecd5d1' },
+  { key: 'done', label: '已完成', value: stats.value.done, color: '#57534e', bg: '#f5f3ee', border: '#e7e5e0' },
+  { key: 'failed', label: '失败', value: stats.value.failed, color: '#9a3126', bg: '#f7e8e6', border: '#ecd5d1' },
 ])
 
 function selectStat(key: string) {
@@ -398,13 +415,14 @@ function fmtEta(sec: number): string {
             style="cursor: pointer; border-radius: 8px; padding: 12px 14px; transition: all .15s"
             :style="{
               background: stageFilter === c.key ? c.bg : '#fff',
-              border: `2px solid ${stageFilter === c.key ? c.color : c.border}`,
+              border: stageFilter === c.key ? `1.5px solid ${c.border}` : '1.5px solid #efedea',
+              boxShadow: stageFilter === c.key ? `inset 0 0 0 0.5px ${c.color}` : 'none',
               opacity: stageFilter === 'all' || stageFilter === c.key ? 1 : 0.55,
             }"
             @click="selectStat(c.key)"
           >
-            <div style="font-size: 12px; color: #64748b; margin-bottom: 4px">{{ c.label }}</div>
-            <div :style="{ fontSize: '24px', fontWeight: 700, lineHeight: 1.1, color: c.color }">{{ c.value }}</div>
+            <div style="font-size: 12px; color: #78716c; margin-bottom: 4px">{{ c.label }}</div>
+            <div :style="{ fontSize: '24px', fontWeight: 700, lineHeight: 1.1, color: c.value === 0 ? '#a8a29e' : c.color }">{{ c.value }}</div>
             <div v-if="c.key === 'running' && stuckCount > 0" style="font-size: 11px; color: #dc2626; margin-top: 4px">
               {{ stuckCount }} 个疑似卡住
             </div>
@@ -428,13 +446,23 @@ function fmtEta(sec: number): string {
           <NText depth="3" style="font-size: 12px">共 {{ total }} 条</NText>
         </NSpace>
       </template>
-      <NEmpty v-if="!tasks.length" description="该状态下暂无任务" />
+      <!-- 空态：管道时间线 + 卷首语（direction-approved：A 的色 + B 的嗓音） -->
+      <div v-if="!tasks.length" class="ep">
+        <div class="ep-voice">收藏夹里的视频，在这里变成可检索的书</div>
+        <div class="ep-line">
+          <div v-for="(s, i) in PIPELINE" :key="s.label" class="ep-node">
+            <div class="ep-dot">{{ i + 1 }}</div>
+            <div class="ep-label">{{ s.label }}</div>
+          </div>
+        </div>
+        <div class="ep-hint">粘贴一条 B站 / YouTube 链接开始 · 完成后每一条回答都能溯源到视频时间点</div>
+      </div>
       <NSpace v-else vertical :size="10">
         <NCard v-for="t in tasks" :key="t.video_id" size="small" embedded>
           <div style="display: flex; align-items: center; gap: 12px">
             <div style="flex: 1; min-width: 0">
               <div style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
-                {{ t.title || t.video_id }}
+                {{ t.title || '本地视频' }}
               </div>
               <div style="font-size: 12px; color: #94a3b8">{{ t.video_id }}</div>
               <!-- 进度条（V1.3：分片/帧计数 + 百分比 + 预期剩余时间） -->
@@ -447,6 +475,7 @@ function fmtEta(sec: number): string {
                   :percentage="Math.min(100, Math.round((t.progress / t.progress_total) * 100))"
                   :height="8"
                   :border-radius="4"
+                  :color="CINNABAR"
                   :show-indicator="false"
                 />
                 <div style="font-size: 12px; color: #64748b; margin-top: 3px">
@@ -462,7 +491,7 @@ function fmtEta(sec: number): string {
                 心跳超过 10 分钟未更新，可能已卡住（后台进程被回收）——点右侧「重新运行」恢复
               </div>
             </div>
-            <NTag :type="STAGE_TYPE[t.stage || '-'] || 'default'" size="small">
+            <NTag :type="stageTagType(t)" :color="stageTagColor(t)" size="small">
               {{ STAGE_LABEL[t.stage || '-'] || t.stage }}
             </NTag>
             <NButton
@@ -501,9 +530,11 @@ function fmtEta(sec: number): string {
             </NPopconfirm>
           </div>
           <NProgress
+            v-if="t.stage !== 'done'"
             style="margin-top: 10px"
             :percentage="STAGE_PERCENT[t.stage || '-'] ?? 0"
-            :status="t.stage === 'failed' ? 'error' : t.stage === 'done' ? 'success' : 'default'"
+            :status="t.stage === 'failed' ? 'error' : 'default'"
+            :color="t.stage === 'failed' ? undefined : CINNABAR"
             :show-indicator="false"
             :height="6"
           />
@@ -524,3 +555,63 @@ function fmtEta(sec: number): string {
     </NCard>
   </div>
 </template>
+
+<style scoped>
+/* 空态：竖直管道时间线（时间有形状）+ 卷首语（B 的嗓音）。朱砂只给节点编号。 */
+.ep {
+  padding: 44px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ep-voice {
+  font-size: 17px;
+  color: var(--ink);
+  letter-spacing: 0.5px;
+  margin-bottom: 30px;
+}
+.ep-line {
+  display: flex;
+  align-items: flex-start;
+}
+.ep-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+  position: relative;
+}
+/* 节点间的连线：一条贯穿的灰线，朱砂不参与 */
+.ep-node:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: calc(50% + 18px);
+  width: 60px;
+  height: 1px;
+  background: var(--border);
+}
+.ep-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cinnabar-soft);
+  color: var(--cinnabar);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ecd5d1;
+}
+.ep-label {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.ep-hint {
+  margin-top: 30px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+</style>
