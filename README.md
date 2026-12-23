@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/zhiying-logo.png" alt="知映 zhiying" width="420">
+  <img src="./assets/readme/hero.svg" width="100%" alt="知映 Web — 知映 zhiying 的 Web 前端：任务台、知识库、问答溯源、文档库、设置五个视图，Vue 3 + Vite + Naive UI + TypeScript，REST 对接 FastAPI，5273 代理 8600。">
 </p>
 
 <p align="center">
